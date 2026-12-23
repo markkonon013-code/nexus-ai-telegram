@@ -2,19 +2,58 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+import psycopg
+from psycopg.rows import dict_row
+
 
 class Database:
-    def __init__(self, path: str) -> None:
-        self.path = path
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, location: str) -> None:
+        self.location = location
+        self.is_postgres = location.startswith(("postgres://", "postgresql://"))
+        if not self.is_postgres:
+            Path(location).parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path)
+    def _connect(self):
+        if self.is_postgres:
+            return psycopg.connect(self.location, row_factory=dict_row)
+        connection = sqlite3.connect(self.location)
         connection.row_factory = sqlite3.Row
         return connection
 
+    @property
+    def _placeholder(self) -> str:
+        return "%s" if self.is_postgres else "?"
+
     def initialize(self) -> None:
+        if self.is_postgres:
+            statements = [
+                """
+                CREATE TABLE IF NOT EXISTS messages (
+                    id BIGSERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                    content TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_messages_user_id_id
+                    ON messages(user_id, id)
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS memories (
+                    user_id BIGINT PRIMARY KEY,
+                    content TEXT NOT NULL DEFAULT '',
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """,
+            ]
+            with self._connect() as connection:
+                for statement in statements:
+                    connection.execute(statement)
+            return
+
         with self._connect() as connection:
             connection.executescript(
                 """
@@ -39,16 +78,16 @@ class Database:
     def add_message(self, user_id: int, role: str, content: str) -> None:
         with self._connect() as connection:
             connection.execute(
-                "INSERT INTO messages(user_id, role, content) VALUES (?, ?, ?)",
+                f"INSERT INTO messages(user_id, role, content) VALUES ({self._placeholder}, {self._placeholder}, {self._placeholder})",
                 (user_id, role, content),
             )
 
     def get_history(self, user_id: int, limit: int = 16) -> list[dict[str, str]]:
         with self._connect() as connection:
             rows = connection.execute(
-                """
+                f"""
                 SELECT role, content FROM messages
-                WHERE user_id = ? ORDER BY id DESC LIMIT ?
+                WHERE user_id = {self._placeholder} ORDER BY id DESC LIMIT {self._placeholder}
                 """,
                 (user_id, limit),
             ).fetchall()
@@ -56,13 +95,15 @@ class Database:
 
     def clear_history(self, user_id: int) -> None:
         with self._connect() as connection:
-            connection.execute("DELETE FROM messages WHERE user_id = ?", (user_id,))
+            connection.execute(
+                f"DELETE FROM messages WHERE user_id = {self._placeholder}", (user_id,)
+            )
 
     def set_memory(self, user_id: int, content: str) -> None:
         with self._connect() as connection:
             connection.execute(
-                """
-                INSERT INTO memories(user_id, content) VALUES (?, ?)
+                f"""
+                INSERT INTO memories(user_id, content) VALUES ({self._placeholder}, {self._placeholder})
                 ON CONFLICT(user_id) DO UPDATE SET
                     content = excluded.content,
                     updated_at = CURRENT_TIMESTAMP
@@ -73,10 +114,13 @@ class Database:
     def get_memory(self, user_id: int) -> str:
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT content FROM memories WHERE user_id = ?", (user_id,)
+                f"SELECT content FROM memories WHERE user_id = {self._placeholder}",
+                (user_id,),
             ).fetchone()
         return row["content"] if row else ""
 
     def clear_memory(self, user_id: int) -> None:
         with self._connect() as connection:
-            connection.execute("DELETE FROM memories WHERE user_id = ?", (user_id,))
+            connection.execute(
+                f"DELETE FROM memories WHERE user_id = {self._placeholder}", (user_id,)
+            )
