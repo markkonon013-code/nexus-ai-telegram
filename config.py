@@ -13,6 +13,7 @@ class Settings:
     openai_model: str
     database_path: str
     system_prompt: str
+    allowed_telegram_user_ids: frozenset[int]
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -23,6 +24,14 @@ class Settings:
         if not api_key:
             raise RuntimeError("OPENAI_API_KEY is not set")
 
+        raw_ids = os.getenv("ALLOWED_TELEGRAM_USER_IDS", "")
+        try:
+            allowed_ids = frozenset(
+                int(value.strip()) for value in raw_ids.split(",") if value.strip()
+            )
+        except ValueError as exc:
+            raise RuntimeError("ALLOWED_TELEGRAM_USER_IDS must contain numeric IDs") from exc
+
         return cls(
             telegram_bot_token=token,
             openai_api_key=api_key,
@@ -32,4 +41,5 @@ class Settings:
                 "SYSTEM_PROMPT",
                 "Ты NEXUS AI — персональный ИИ-ассистент. Отвечай точно и понятно.",
             ),
+            allowed_telegram_user_ids=allowed_ids,
         )
