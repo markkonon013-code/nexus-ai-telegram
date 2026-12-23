@@ -12,7 +12,7 @@ def split_message(text: str, limit: int = TELEGRAM_MESSAGE_LIMIT) -> list[str]:
     chunks: list[str] = []
     remaining = text.strip()
     while len(remaining) > limit:
-        split_at = remaining.rfind("\\n", 0, limit)
+        split_at = remaining.rfind("\n", 0, limit)
         if split_at < limit // 2:
             split_at = remaining.rfind(" ", 0, limit)
         if split_at < limit // 2:
@@ -42,8 +42,8 @@ def setup_handlers(
     async def deny_access(message: Message) -> None:
         user_id = message.from_user.id if message.from_user else "unknown"
         await message.answer(
-            "Доступ к NEXUS AI пока не настроен для этого аккаунта.\\n"
-            f"Твой Telegram ID: <code>{user_id}</code>\\n"
+            "Доступ к NEXUS AI пока не настроен для этого аккаунта.\n"
+            f"Твой Telegram ID: <code>{user_id}</code>\n"
             "Добавь этот ID в ALLOWED_TELEGRAM_USER_IDS в настройках бота.",
             parse_mode="HTML",
         )
@@ -51,7 +51,10 @@ def setup_handlers(
     @router.message(Command("id"))
     async def show_id(message: Message) -> None:
         if message.from_user:
-            await message.answer(f"Твой Telegram ID: <code>{message.from_user.id}</code>", parse_mode="HTML")
+            await message.answer(
+                f"Твой Telegram ID: <code>{message.from_user.id}</code>",
+                parse_mode="HTML",
+            )
 
     @router.message(CommandStart())
     async def start(message: Message) -> None:
@@ -59,9 +62,9 @@ def setup_handlers(
             await deny_access(message)
             return
         await message.answer(
-            "◈ <b>NEXUS AI</b> на связи.\\n\\n"
+            "◈ <b>NEXUS AI</b> на связи.\n\n"
             "Напиши сообщение — я отвечу с помощью ИИ. "
-            "История диалога сохраняется между сообщениями.\\n\\n"
+            "История диалога сохраняется между сообщениями.\n\n"
             "Команды: /new, /clear, /memory, /remember, /help, /id",
             parse_mode="HTML",
         )
@@ -72,14 +75,14 @@ def setup_handlers(
             await deny_access(message)
             return
         await message.answer(
-            "<b>Команды NEXUS AI</b>\\n"
-            "/start — начать работу\\n"
-            "/new — новый диалог\\n"
-            "/clear — удалить историю диалога\\n"
-            "/memory — показать сохранённую память\\n"
-            "/remember текст — сохранить заметку в памяти\\n"
-            "/forget — очистить сохранённую память\\n"
-            "/id — показать Telegram ID\\n"
+            "<b>Команды NEXUS AI</b>\n"
+            "/start — начать работу\n"
+            "/new — новый диалог\n"
+            "/clear — удалить историю диалога\n"
+            "/memory — показать сохранённую память\n"
+            "/remember текст — сохранить заметку в памяти\n"
+            "/forget — очистить сохранённую память\n"
+            "/id — показать Telegram ID\n"
             "/help — справка",
             parse_mode="HTML",
         )
@@ -107,7 +110,7 @@ def setup_handlers(
             return
         memory = database.get_memory(message.from_user.id)
         await message.answer(
-            "Сохранённая память:\\n" + (memory if memory else "Пока нет сохранённых заметок.")
+            "Сохранённая память:\n" + (memory if memory else "Пока нет сохранённых заметок.")
         )
 
     @router.message(Command("remember"))
