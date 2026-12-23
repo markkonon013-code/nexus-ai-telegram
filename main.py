@@ -16,7 +16,7 @@ async def main() -> None:
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
     settings = Settings.from_env()
-    database = Database(settings.database_path)
+    database = Database(settings.database_url or settings.database_path)
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     ai = AIService(
         client=client,
