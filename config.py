@@ -12,6 +12,7 @@ class Settings:
     openai_api_key: str
     openai_model: str
     database_path: str
+    database_url: str
     system_prompt: str
     allowed_telegram_user_ids: frozenset[int]
 
@@ -37,6 +38,7 @@ class Settings:
             openai_api_key=api_key,
             openai_model=os.getenv("OPENAI_MODEL", "gpt-6.2-sol").strip(),
             database_path=os.getenv("DATABASE_PATH", "data/nexus.sqlite3"),
+            database_url=os.getenv("DATABASE_URL", "").strip(),
             system_prompt=os.getenv(
                 "SYSTEM_PROMPT",
                 "Ты NEXUS AI — персональный ИИ-ассистент. Отвечай точно и понятно.",
