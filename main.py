@@ -27,7 +27,9 @@ async def main() -> None:
 
     bot = Bot(token=settings.telegram_bot_token)
     dispatcher = Dispatcher()
-    dispatcher.include_router(setup_handlers(ai, database))
+    dispatcher.include_router(
+        setup_handlers(ai, database, settings.allowed_telegram_user_ids)
+    )
 
     try:
         await dispatcher.start_polling(bot)
